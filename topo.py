@@ -1,10 +1,12 @@
-from mininet.topo import Topo
+from mininet.topo import Top
 from mininet.net import Mininet
 from mininet.node import OVSController
 from mininet.link import TCLink
 from mininet.cli import CLI
 from mininet.log import setLogLevel
 import time
+
+from traffic_gen import start_traffic, stop_traffic
 
 class PaperTopo(Topo):
     def build(self):
@@ -33,22 +35,19 @@ class PaperTopo(Topo):
         self.addLink(db_usr2, s1)
 
         # 4. Połączenia między przełącznikami
-        # Waga 1 -> opóźnienie 10ms, pasmo 100 Mbps
-        # Waga 2 -> opóźnienie 20ms, pasmo 50 Mbps
+        # Waga 1 -> 4 Mbps, 10ms
+        self.addLink(s5, s4, bw=4, delay='10ms')
+        self.addLink(s5, s6, bw=4, delay='10ms')
+        self.addLink(s3, s8, bw=4, delay='10ms')
+        self.addLink(s3, s2, bw=4, delay='10ms')
 
-        # Linki o wadze 1 (pogrubione na schemacie)
-        self.addLink(s5, s4, bw=100, delay='10ms')
-        self.addLink(s5, s6, bw=100, delay='10ms')
-        self.addLink(s3, s8, bw=100, delay='10ms')
-        self.addLink(s3, s2, bw=100, delay='10ms')
-
-        # Linki o wadze 2 (cieńsze na schemacie)
-        self.addLink(s4, s3, bw=50, delay='20ms')
-        self.addLink(s6, s8, bw=50, delay='20ms')
-        self.addLink(s6, s7, bw=50, delay='20ms')
-        self.addLink(s8, s7, bw=50, delay='20ms')
-        self.addLink(s7, s1, bw=50, delay='20ms')
-        self.addLink(s1, s2, bw=50, delay='20ms')
+        # Waga 2 -> 2 Mbps, 20ms
+        self.addLink(s4, s3, bw=2, delay='20ms')
+        self.addLink(s6, s8, bw=2, delay='20ms')
+        self.addLink(s6, s7, bw=2, delay='20ms')
+        self.addLink(s8, s7, bw=2, delay='20ms')
+        self.addLink(s7, s1, bw=2, delay='20ms')
+        self.addLink(s1, s2, bw=2, delay='20ms')
 
 if __name__ == '__main__':
     setLogLevel('info')
@@ -57,7 +56,6 @@ if __name__ == '__main__':
     net = Mininet(topo=topo, controller=OVSController, link=TCLink)
     net.start()
 
-    # Włączenie STP na każdym switchu
     print("*** Włączanie protokołu STP na przełącznikach...")
     for sw in net.switches:
         sw.cmd('ovs-vsctl set Bridge', sw.name, 'stp_enable=true')
@@ -65,6 +63,11 @@ if __name__ == '__main__':
     print("*** Czekam 30 sekund na zbieżność drzewa STP...")
     time.sleep(30)
 
-    print("*** Sieć gotowa do testów!")
-    CLI(net)
-    net.stop()
+    start_traffic(net)
+
+    print("*** Sieć i generator ruchu gotowe! Wpisz 'exit', aby zamknąć.")
+    try:
+        CLI(net)
+    finally:
+        stop_traffic()
+        net.stop()

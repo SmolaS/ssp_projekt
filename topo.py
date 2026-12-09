@@ -1,4 +1,4 @@
-from mininet.topo import Top
+from mininet.topo import Topo
 from mininet.net import Mininet
 from mininet.node import OVSController
 from mininet.link import TCLink
